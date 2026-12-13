@@ -691,9 +691,15 @@ function music(m,resume=false){
    for(let n of [50,62,66,69])play('keys',now+d,.13,n)
   }
  }else{
-  play('slide',now,.235);play('kick',now+1.6,.38);play('cym',now+1.6,.22)
-  play('bounce',now+1.64,.38)
-  ;[62,66,69,74].forEach((n,j)=>play('keys',now+1.89+.125*j,.27,n,.19))
+  // The bump, spring, whistle and soft landing follow the animation clock.
+  const hit=now+hitAt,land=now+landAt
+  ;[69,73,76,81].forEach((n,j)=>play('keys',now+.162*j,.23,n,.18))
+  play('kick',hit,.52,55);play('snare',hit,.47,53);play('cym',hit,.28,63)
+  play('bounce',hit+.09,.42,55)
+  ;[69,76,81,86,90].forEach((n,j)=>play('bell',hit+.145+.071*j,.15,n,.32))
+  play('slide',now+apexAt,.20,59)
+  play('kick',land,.38);play('cym',land,.22);play('bounce',land+.04,.38)
+  ;[62,66,69,74].forEach((n,j)=>play('keys',land+.29+.125*j,.27,n,.19))
  }
 }
 function syncIcon(){
@@ -937,11 +943,12 @@ function adult(id,t,air){
   oval(0,7,3.9,2.1,'#d47c63');smile(t+id*.43)
  })
 }
-function family(t,air,landing){
+function family(t,air,landing,spread=0){
  let pop=landing>0?Math.exp(-5*landing)*sin(landing*14)*30:0
  for(let [id,x,y,s,r] of [[0,-63,-65,1.01,-.14],[1,55,-69,1,.10],[2,-109,12,1.02,-.16],[3,92,9,1.07,.15]]){
  let p=t+id*1.26
- local(x+air*11*sin(p*3),y-abs(sin(p*5))*5+air*17*sin(p*5)+pop,s,r+.035*sin(p*3)+air*.33*sin(p*5),()=>adult(id,t,air))
+ let dx=[-78,76,-90,0][id],dy=[-61,-32,58,0][id]
+ local(x+air*11*sin(p*3)+spread*dx,y-abs(sin(p*5))*5+air*17*sin(p*5)+pop+spread*dy,s,r+.035*sin(p*3)+air*.33*sin(p*5)+spread*[-.49,.54,-.54,0][id],()=>adult(id,t,air))
  }
  local(0,48+pop-7*abs(sin(t*4))+air*7*sin(t*4),1.16,.09*sin(t*5),()=>baby(t,1))
  // A striped sleeve and hand wrap around Olivia.
@@ -950,9 +957,9 @@ function family(t,air,landing){
  line2(65,94,69,106,'#a4d5f8',13);line2(34,99,33,112,'#de9d57',14)
  oval(15,105,19,9,'#ffccab','#a55b4b',1.6)
 }
-function backdrop(t,h,fall){
+function backdrop(t,h,fall,offset=0){
  rect(-210,-h,420,h*2,0,fade(-h*.53,130,'#063c93','#3eaae7','#b2e8ff','#ffe8d4'))
- const drift=fall?535*(1-S((t-.85)/.82)):0
+ const drift=fall?offset:0
  local(0,drift,1,0,()=>{
   for(let i=0;i<8;i++){
    let x=((i*159+t*3)%590)-295,y=-100-70*sin(i*8)
@@ -992,10 +999,139 @@ function cabinWindow(t){
  c.fillStyle='white';c.font='italic 1000 19px Arial';c.textAlign='right';c.fillText(cabinNumber,151,156)
  for(let i=0;i<3;i++)rect(-139+9*i,144,6,10,1,'#93b7fb')
 }
+// Side-on replay. Keep the two gondolas on one cable until impact.
+const hitAt=.88,launchAt=hitAt+.16,apexAt=launchAt+.76,landAt=apexAt+1.62
+function impactStar(x,y,r,points,angle,fill,edge,width,ratio=.51){
+ local(x,y,r,angle,()=>{
+  c.beginPath()
+  for(let i=0;i<points*2;i++){
+   const k=i%2?ratio:1+.105*sin(i*31.7),a=PI*i/points
+   c.lineTo(k*cos(a),k*sin(a))
+  }
+  c.closePath();paint(fill,edge,width/r)
+ })
+}
+function impactCar(t,red,delta,drop){
+ const side=red?1:-1,approach=clamp(t/hitAt),hit=max(delta,0)
+ const scale=red?.312:.362,half=192*scale
+ const travel=half+94*(1-.38*approach-.62*approach**2)
+ const rebound=red?220:176
+ let cx=side*(travel+rebound*hit*hit+24*S(hit/.4))
+ let clampY=-134+cx*.19+drop,lean=side*(.04*sin(6*t)-.56*sin(7*hit)*Math.exp(-1.85*hit))
+ let bodyY=clampY+83,roof=hit>.10&&!red
+ if(!roof){
+  local(cx,clampY,1,.188,()=>{
+   rect(-15,-5,30,10,3,'#385780','#132c52',2.4)
+   for(let i of [-9,9])oval(i,0,3.8,3.8,'#152c50','#a9ceec',1.3)
+  })
+  line2(cx,clampY,cx+3,clampY+11,'#172748',5)
+  line2(cx+3,clampY+11,cx,bodyY-140*scale,'#172748',5)
+  line2(cx+3,clampY+11,cx,bodyY-140*scale,'#a5bacd',2.2)
+ }
+ const crack=max(0,hit-.1)
+ local(cx,bodyY+crack*crack*275*(red?0:1),scale,lean+(red?0:-crack*1.72),()=>{
+  let squeeze=sin(PI*clamp(hit/.21))
+  c.scale(1-.17*squeeze,1+.11*squeeze)
+  if(!red&&!roof){
+   // The family is already in the car as it approaches the crossing.
+   rect(-70,-184,140,26,8,'#31496d','#102444',6)
+   rect(-192,-168,384,341,56,fade(-168,168,'#386ef3','#182899','#16339d'),'#0d245d',7)
+   rect(-177,-146,354,280,42,'#122c59','#789ffd',3)
+   c.save();c.clip()
+   rect(-176,-146,352,278,40,fade(-146,104,'#68caff','#d6f1ff','#92bcde'))
+   rect(-180,48,360,127,12,'#425073')
+   family(t,0,0);c.restore()
+  }else if(!red){
+   path('M-191 -65 L-151 -37 L-107 -62 L-64 -37 L-23 -61 L26 -39 L68 -62 L122 -34 L190 -64 L190 117 Q190 168 139 168 H-139 Q-190 168 -190 117Z','#214cda','#102454',7)
+   rect(-160,-23,320,123,14,'#172d61','#688fda',4)
+   line2(-174,110,174,110,'#80a1f3',5)
+  }else{
+   rect(-70,-189,140,29,6,'#233c62','#10203d',7)
+   rect(-190,-166,380,334,47,fade(-160,166,'#ff8368','#fa3330','#b22041'),'#611638',9)
+   rect(-167,-134,334,233,28,fade(-123,110,'#5e284d','#230f30'),'#912441',8)
+   path('M-155 -40 L-76 -130 L-34 -130 L-155 6Z M89 92 L165 15 L165 60 L135 92Z','#ffffff21')
+   for(let a of [-1,1])line2(-59,a*59-15,59,-a*59-15,'#fff6dc',31)
+   rect(-152,117,304,18,8,'#ffd344')
+  }
+  if(!red){
+   c.fillStyle='white';c.font='italic 1000 27px Arial';c.textAlign='right';c.fillText(cabinNumber,149,158)
+   for(let j=0;j<3;j++)rect(-149+j*13,136,9,15,2,'#9ccfff')
+  }
+ })
+ if(roof){
+  local(-60-287*crack,-119+drop-350*crack+260*crack**2,1,-7*crack,()=>{
+   rect(-68,-8,136,16,6,'#3463e6','#0c2764',3)
+   rect(-21,-16,42,10,4,'#173669')
+   line2(0,-16,0,-36,'#203762',6)
+  })
+ }
+}
+function collisionScene(t,drop){
+ const d=t-hitAt
+ if(d>1.18)return
+ const shake=d<0?0:9*Math.exp(-d*8)
+ local(shake*sin(88*d),shake*cos(63*d),1,0,()=>{
+  const pull=1+.14*(1-S(t/.42))+.09*sin(PI*clamp(d/.36))
+  c.scale(pull,pull)
+  // Two distant pylons, a second cable and the foreground rope.
+  local(0,drop,1,0,()=>{
+   for(let x of [-164,147]){
+    let y=46+.19*x
+    line2(x,y,x,267,'#47678b',8);line2(x-21,y,x+21,y+8,'#274873',5)
+    line2(x,y+22,x-13,y+1,'#47678b',3)
+   }
+   line2(-240,-2,240,89,'#35537f',1.8)
+   line2(-280,-187.2,280,-80.8,'#102446',4.2)
+   line2(-280,-189.2,280,-82.8,'#9fbedb',1.05)
+  })
+  if(d<0){
+   for(let i=0;i<16;i++){
+    let side=i%2?1:-1,dx=side*(174+(i*29-185*t+300)%80-55*t),yy=-120+(i*53)%140
+    line2(dx,yy,dx+side*47,yy+side*9,'#ffffffaa',1.5+i%3)
+   }
+  }
+  impactCar(t,true,d,drop);impactCar(t,false,d,drop)
+  if(d<0)return
+  const p=clamp(d/.48),k=(1-(1-p)**4)*(1-S((p-.5)/.5))
+  if(k>.01){
+   local(0,-42+drop,k,.18*p,()=>{
+    impactStar(0,0,151,15,0,'#ff742e','#3a2551',4,.48)
+    impactStar(0,0,132,15,.01,'#ffe134',null,0,.49)
+    impactStar(0,0,101,12,.15,'#fffbd9',null,0,.51)
+    oval(0,0,52,48,'#fff')
+   })
+  }
+  // Expanding rings of powder, followed by a shower of foil and stars.
+  for(let i=0;i<32;i++){
+   const a=i*2.39996,u=clamp((d-.025*(i%4))/.85)
+   const rad=(44+110*(1-(1-u)**3))*(1+.18*sin(18*i)),size=(16+13*sin(i*32)**2)*sin(PI*u)**.58
+   if(size<.2)continue
+   const x=cos(a)*rad,y=-40+drop+sin(a)*rad*.77-61*u
+   oval(x,y,size,size*.89,'#d7f0ff','#86bbeb',1.2)
+   oval(x-size*.1,y-size*.19,size*.91,size*.71,'#ffffff')
+  }
+ })
+}
+function shower(d,drop){
+ if(d<0||d>2.48)return
+ const palette=['#ffdc2f','#ff566c','#7d53db','#05dddb','#ff9355','#fff']
+ for(let i=0;i<83;i++){
+  const age=d-(i%6)*.023
+  if(age<0)continue
+  const a=i*2.399963,sp=178+205*(.5+.5*sin(i*7)),u=1-Math.exp(-age*1.65)
+  const x=-14+cos(a)*sp*u+14*sin(age*7+i),y=-40+drop*.15+sin(a)*sp*u-270*age+174*age*age
+  if(abs(x)>225||abs(y)>510)continue
+  let k=(1-S((age-1.78)/.6))*min(1,age*14)
+  if(k<=0)continue
+  if(i%7===0)impactStar(x,y,12*k,5,a+age*7,'#ffda27','#b5621a',1.65,.5)
+  else local(x,y,k,age*8+a,()=>rect(-3,-6,5*abs(cos(9*age+i))+1,10,1,palette[i%6]))
+ }
+}
 function ending(win,t){
  const h=400*Ht/W
  c.save();c.setTransform(2*W/400,0,0,2*W/400,W,Ht);c.lineJoin='round';c.lineCap='round'
- backdrop(t,h,!win)
+ const flight=t-apexAt,up=S((t-launchAt+.11)/.78),drop=up*635
+ backdrop(t,h,!win,(115+drop*.76)*(1-S((flight-.74)/.91)))
  if(win){
   local(0,16+3*sin(t*2),.55+.41*S(t/1.1),-.042*sin(t*2.7),()=>cabinWindow(t))
   for(let i=0;i<30;i++){
@@ -1003,22 +1139,26 @@ function ending(win,t){
    local(188*sin(i*32)+12*sin(t*2+i),y,1,t*3+i,()=>rect(-3,-6,6,12,1,['#ffca24','#ff6680','#56f2db','#ffe98d'][i%4]))
   }
  }else{
-  let u=clamp(t/1.62),land=t-1.62,z=1-S((t-1.33)/.31),base=12+min(0,land)*10
-  if(t<1.6){
-   local(0,-149-t*t*470,.55,-t*.28,()=>{line2(0,-146,0,-580,'#183053',14);rect(-178,-143,356,302,47,'#2150ce','#113376',8);rect(-161,-122,322,235,32,'#4573a7','#11295e',8)
-   line2(-91,-120,-91,110,'#183053',8);line2(91,-120,91,110,'#183053',8)
-   rect(-153,91,306,15,4,'#1b2b58')
-   c.fillStyle='white';c.font='italic 1000 23px Arial';c.textAlign='right';c.fillText(cabinNumber,142,143)
-   })
-   for(let i=0;i<17;i++){
-    let yy=h*.55-(i*87+t*570)%(h+120)
-    line2(194*sin(i*761),yy,194*sin(i*761),yy-20-i*2,'#ffffffaa',2.4)
-   }
-  }
-  let bank=660*(1-S((t-1.05)/.58))
+  collisionScene(t,drop)
+  const elapsed=t-launchAt,land=t-landAt,air=1-S((flight-1.28)/.36)
+  const bank=660*(1-S((flight-1.05)/.58))
   oval(0,199+bank,290,169,'#d1ebff')
-  let yy=base-160+160*u*u+33*max(0,sin(land*11))*Math.exp(-5*max(0,land))*(land>0)
-  local(0,yy,.46+.54*S((t-.16)/1.47),.13*sin(5*t)*z,()=>family(t,z,max(0,land)))
+  shower(t-hitAt,drop)
+  if(elapsed>=0){
+   const rise=clamp(elapsed/(apexAt-launchAt)),down=clamp(flight/1.62)
+   const driftX=-54*(1-rise)**2+15*sin(PI*down),arc=-149+105*(1-rise)**2+161*down*down
+   const bounce=land>0?33*max(0,sin(land*11))*Math.exp(-5*land):0
+   const zoom=.34+.22*S(rise)+.44*S((flight-.28)/1.34)
+   const spread=sin(PI*clamp(elapsed/2.21))**2
+   if(flight>0&&land<0){
+    for(let i=0;i<19;i++){
+     let yy=h*.55-(i*87+flight*590)%(h+120)
+     let xx=(i%2?1:-1)*(116+(i*61)%85)
+     line2(xx,yy,xx,yy-20-i*2,'#ffffffae',2.4)
+    }
+   }
+   local(driftX,arc+bounce,zoom,air*(.21*sin(elapsed*5.2)-.12),()=>family(t,air,max(0,land),spread))
+  }
   local(0,bank+9,1,0,()=>{
    path('M-240 111Q-195 40 -142 80Q-115 50 -64 88Q-22 104 5 100Q43 93 86 83Q116 66 138 79Q190 37 220 96L220 615H-240Z',fade(75,278,'#fff','#eaf7ff','#b3d8f6'))
    oval(-133,105,34,11,'#ebf6ff');oval(117,131,51,13,'#cfeaff')
@@ -1146,7 +1286,7 @@ function frame(ms){
    const before=finalTime
    finalTime+=dt
    if(mode==='win'&&before<arrivalSeconds&&finalTime>=arrivalSeconds)music('win')
-   if(!shown&&finalTime>=(mode==='win'?arrivalSeconds+1.1:2.55)){
+   if(!shown&&finalTime>=(mode==='win'?arrivalSeconds+1.1:landAt+.62)){
     shown=true;$('status').hidden=false;$('menu').hidden=false
    }
   }
