@@ -574,9 +574,25 @@ function instruments(ac){
   bounce:sample(.42,t=>.8*sin(tau*(115*t+385*t*t))*dec(t,7))
  }
 }
+// iOS mutes Web Audio when the ring/silent switch is on. Mark the page as
+// media playback: audioSession on iOS 17+, a silent looping <audio> before.
+let unlock
+function iosPlayback(){
+ if(navigator.audioSession){navigator.audioSession.type='playback';return}
+ if(!unlock){
+  const n=800,v=new DataView(new ArrayBuffer(44+n*2)),w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)))
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true)
+  v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true)
+  v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true)
+  unlock=new Audio(URL.createObjectURL(new Blob([v],{type:'audio/wav'})))
+  unlock.loop=true;unlock.setAttribute('playsinline','')
+ }
+ unlock.play().catch(()=>{})
+}
 function enableAudio(){
  if(muted)return
  try{
+  iosPlayback()
   if(!audio){
    audio=new (window.AudioContext||window.webkitAudioContext)()
    master=audio.createGain();master.gain.value=.78
@@ -709,7 +725,7 @@ function syncIcon(){
 }
 $('sound').onclick=()=>{
  muted=!muted;syncIcon()
- if(muted)stopMusic()
+ if(muted){stopMusic();unlock?.pause()}
  else if(mode==='play')music(mode,true)
 }
 syncIcon()
@@ -805,7 +821,7 @@ window.addEventListener('keydown',e=>{
  e.preventDefault();if(active||mode==='pause')pause();else reset()
  }
 })
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(active)pause();else stopMusic()}})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){unlock?.pause();if(active)pause();else stopMusic()}})
 // Character animation. Local coordinates are relative to each head.
 const c=ctx,ink='#35223d',white='#fffcf4'
 function local(x,y,s,a,fn){c.save();c.translate(x,y);c.scale(s,s);c.rotate(a);c.lineJoin='round';c.lineCap='round';fn();c.restore()}
